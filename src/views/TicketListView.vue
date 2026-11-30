@@ -2,13 +2,14 @@
 import { ref, computed, watch } from 'vue'
 import type { TicketItem, TicketStatus } from '@/types/models'
 import TicketStatusTag from '@/components/TicketStatusTag.vue'
+// 改动 1：引入子组件和它的表单类型
+import CreateTicketModal, { type NewTicketPayload } from '@/components/CreateTicketModal.vue'
 
-// 1. 筛选条件（响应式 ref）
 const keyword = ref('')
 const selectedStatus = ref<TicketStatus | ''>('')
 const currentPage = ref(1)
+const showCreateModal = ref(false)
 
-// 2. 模拟工单数据
 const tickets = ref<TicketItem[]>([
   {
     id: 1,
@@ -45,7 +46,6 @@ const tickets = ref<TicketItem[]>([
   },
 ])
 
-// 3. computed：根据关键词和状态实时过滤列表
 const filteredTickets = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return tickets.value.filter((item) => {
@@ -59,15 +59,36 @@ const filteredTickets = computed(() => {
   })
 })
 
-// 4. watch：只要筛选条件一变，就把页码重置回第 1 页（后台列表高频细节）
 watch([keyword, selectedStatus], () => {
   currentPage.value = 1
 })
+
+// 改动 2：接收子组件 emit 过来的新工单，插入列表最顶部并关闭弹窗
+function handleCreateTicket(payload: NewTicketPayload) {
+  const nextId = tickets.value.length + 1
+  const now = new Date().toLocaleString('zh-CN', { hour12: false })
+
+  tickets.value.unshift({
+    id: nextId,
+    ticketNo: `TK-2026-${String(nextId).padStart(3, '0')}`,
+    title: payload.title,
+    customerName: payload.customerName,
+    status: 'open',
+    priority: payload.priority,
+    createdAt: now,
+    updatedAt: now,
+  })
+
+  showCreateModal.value = false
+}
 </script>
 
 <template>
   <div class="ticket-page">
-    <h2>智能工单列表（共 {{ filteredTickets.length }} 条）</h2>
+    <div class="header-row">
+      <h2>智能工单列表（共 {{ filteredTickets.length }} 条）</h2>
+      <button type="button" class="btn-add" @click="showCreateModal = true">+ 新建工单</button>
+    </div>
 
     <div class="filter-bar">
       <input v-model="keyword" placeholder="搜索工单号 / 标题 / 客户名..." class="input" />
@@ -103,11 +124,20 @@ watch([keyword, selectedStatus], () => {
         </tr>
       </tbody>
     </table>
+
+    <!-- 改动 3：挂载子组件，传入 visible 并监听 @close 和 @submit -->
+    <CreateTicketModal
+      :visible="showCreateModal"
+      @close="showCreateModal = false"
+      @submit="handleCreateTicket"
+    />
   </div>
 </template>
 
 <style scoped>
 .ticket-page { max-width: 960px; margin: 32px auto; font-family: sans-serif; }
+.header-row { display: flex; align-items: center; justify-content: space-between; }
+.btn-add { padding: 8px 16px; border: none; background: #2563eb; color: #fff; border-radius: 6px; font-size: 14px; cursor: pointer; }
 .filter-bar { display: flex; gap: 12px; margin: 16px 0; }
 .input, .select { padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
 .input { flex: 1; }
