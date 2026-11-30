@@ -6,10 +6,6 @@ import HelloWorld from './components/HelloWorld.vue'
   <HelloWorld />
 </template>
 -->
-<script setup lang="ts">
-import TicketListView from '@/views/TicketListView.vue'
-</script>
-
 <template>
-  <TicketListView />
+  <router-view />
 </template>
