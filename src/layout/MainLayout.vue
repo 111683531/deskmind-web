@@ -2,7 +2,7 @@
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { Tickets, Document, Setting, Fold, Expand } from '@element-plus/icons-vue'
+import { DataAnalysis, Tickets, Document, Setting, Fold, Expand } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -36,6 +36,10 @@ async function handleLogout() {
         active-text-color="#60a5fa"
         class="side-menu"
       >
+        <el-menu-item index="/dashboard">
+          <el-icon><DataAnalysis /></el-icon>
+          <template #title>数据看板</template>
+        </el-menu-item>
         <el-menu-item index="/tickets">
           <el-icon><Tickets /></el-icon>
           <template #title>智能工单</template>

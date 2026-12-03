@@ -13,9 +13,15 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: MainLayout,
-    redirect: '/tickets',
+    redirect: '/dashboard',
     meta: { requiresAuth: true },
     children: [
+      {
+        path: 'dashboard',
+        name: 'Dashboard',
+        component: () => import('@/views/DashboardView.vue'),
+        meta: { title: '数据看板', requiresAuth: true },
+      },
       {
         path: 'tickets',
         name: 'Tickets',
@@ -55,11 +61,10 @@ router.beforeEach((to) => {
     return { path: '/' }
   }
 
-  // RBAC 页面级角色校验
   const allowedRoles = to.meta.roles as string[] | undefined
   if (allowedRoles && (!auth.userInfo || !allowedRoles.includes(auth.userInfo.role))) {
     ElMessage.error('无权限访问该页面')
-    return { path: '/tickets' }
+    return { path: '/dashboard' }
   }
 
   return true
