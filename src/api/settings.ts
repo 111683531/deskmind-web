@@ -8,6 +8,7 @@ export interface ModelSettingForm {
   modelName: string
   apiKey: string
   temperature: number
+  webhookUrl: string
 }
 
 export function getModelSetting() {
@@ -16,4 +17,8 @@ export function getModelSetting() {
 
 export function updateModelSetting(payload: ModelSettingForm) {
   return request.put<never, ModelSettingForm>('/settings/model', payload)
+}
+
+export function testWebhookApi() {
+  return request.post<never, { ok: boolean; message: string }>('/settings/webhook-test')
 }

@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getModelSetting, updateModelSetting, type ModelSettingForm } from '@/api/settings'
+import {
+  getModelSetting,
+  testWebhookApi,
+  updateModelSetting,
+  type ModelSettingForm,
+} from '@/api/settings'
 
 const loading = ref(false)
 const saving = ref(false)
+const testingWebhook = ref(false)
 
 const form = ref<ModelSettingForm>({
   provider: 'mock',
@@ -12,6 +18,7 @@ const form = ref<ModelSettingForm>({
   modelName: 'qwen2.5:1.5b',
   apiKey: '',
   temperature: 0.3,
+  webhookUrl: '',
 })
 
 onMounted(async () => {
@@ -27,9 +34,20 @@ async function handleSave() {
   saving.value = true
   try {
     form.value = await updateModelSetting({ ...form.value })
-    ElMessage.success('模型配置已保存并热生效')
+    ElMessage.success('模型与告警配置已保存并热生效')
   } finally {
     saving.value = false
+  }
+}
+
+async function handleTestWebhook() {
+  testingWebhook.value = true
+  try {
+    const res = await testWebhookApi()
+    if (res.ok) ElMessage.success(res.message)
+    else ElMessage.warning(res.message)
+  } finally {
+    testingWebhook.value = false
   }
 }
 </script>
@@ -37,7 +55,7 @@ async function handleSave() {
 <template>
   <el-card v-loading="loading" shadow="never" style="max-width: 680px">
     <template #header>
-      <strong>大模型接口热切换配置（仅管理员可见）</strong>
+      <strong>大模型与 Webhook 告警配置（仅管理员可见）</strong>
     </template>
 
     <el-form :model="form" label-width="120px">
@@ -68,8 +86,17 @@ async function handleSave() {
         <el-slider v-model="form.temperature" :min="0" :max="1.5" :step="0.1" show-input />
       </el-form-item>
 
+      <el-form-item label="Webhook 告警">
+        <el-input
+          v-model="form.webhookUrl"
+          placeholder="选填：企业微信 / 钉钉群机器人 Webhook 地址"
+          clearable
+        />
+      </el-form-item>
+
       <el-form-item>
         <el-button type="primary" :loading="saving" @click="handleSave">保存并热生效</el-button>
+        <el-button :loading="testingWebhook" @click="handleTestWebhook">发送测试告警</el-button>
       </el-form-item>
     </el-form>
   </el-card>

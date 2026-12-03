@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { deleteKbDoc, fetchKbDocs, uploadKbDoc, type KbDocItem } from '@/api/knowledge'
+import { createTicket } from '@/api/ticket'
 
 interface CitationItem {
   docId: number
@@ -18,6 +20,7 @@ interface ChatMessage {
   citations?: CitationItem[]
 }
 
+const router = useRouter()
 const authStore = useAuthStore()
 const isAdmin = computed(() => authStore.userInfo?.role === 'admin')
 
@@ -53,8 +56,11 @@ async function handleFileChange(event: Event) {
   uploading.value = true
   try {
     const res = await uploadKbDoc(file)
-    ElMessage.success(`已解析并向量化《${res.title}》，共 ${res.chunkCount} 个片段`)
+    ElMessage.success(`《${res.title}》已提交后台异步解析，请稍候片刻`)
     await loadDocs()
+    // 上传后自动轮询两次，实时看到 indexing -> ready 状态变化
+    setTimeout(loadDocs, 1800)
+    setTimeout(loadDocs, 4500)
   } catch (err: unknown) {
     ElMessage.error(err instanceof Error ? err.message : '上传失败')
   } finally {
@@ -71,6 +77,24 @@ async function handleDeleteDoc(doc: KbDocItem) {
     await loadDocs()
   } catch (err: unknown) {
     if (err !== 'cancel') ElMessage.error('删除失败')
+  }
+}
+
+async function escalateToTicket(aiMsgIndex: number) {
+  const prevUserMsg = messages.value[aiMsgIndex - 1]
+  const aiMsg = messages.value[aiMsgIndex]
+  const title = prevUserMsg?.role === 'user' ? prevUserMsg.content : '来自 AI 问答的咨询工单'
+  try {
+    const created = await createTicket({
+      title: title.slice(0, 180),
+      customerName: authStore.userInfo?.username || '内部员工',
+      priority: 'high',
+      aiDraftReply: aiMsg?.content || '',
+    })
+    ElMessage.success(`已转为人工工单 ${created.ticketNo}`)
+    await router.push('/tickets')
+  } catch {
+    ElMessage.error('转工单失败')
   }
 }
 
@@ -139,7 +163,7 @@ async function handleSend() {
         <div class="card-header">
           <strong>知识库文档（{{ docs.length }}）</strong>
           <label class="upload-btn">
-            {{ uploading ? '向量化中...' : '+ 上传文档' }}
+            {{ uploading ? '上传中...' : '+ 上传文档' }}
             <input
               type="file"
               accept=".txt,.md,.pdf,.docx"
@@ -157,7 +181,16 @@ async function handleSend() {
 
       <div v-for="doc in docs" :key="doc.id" class="doc-item">
         <div class="doc-main">
-          <div class="doc-title">{{ doc.title }}</div>
+          <div class="doc-title">
+            {{ doc.title }}
+            <el-tag
+              size="small"
+              :type="doc.status === 'ready' ? 'success' : doc.status === 'failed' ? 'danger' : 'warning'"
+              style="margin-left: 6px"
+            >
+              {{ doc.status === 'ready' ? '已就绪' : doc.status === 'failed' ? '失败' : '解析中' }}
+            </el-tag>
+          </div>
           <div class="doc-meta">{{ doc.chunkCount }} 个片段 · {{ doc.fileSizeKb }} KB · {{ doc.createdAt }}</div>
         </div>
         <el-button v-if="isAdmin" type="danger" link size="small" @click="handleDeleteDoc(doc)">
@@ -189,6 +222,11 @@ async function handleSend() {
                 <p>{{ c.snippet }}</p>
               </div>
             </div>
+            <div v-if="msg.role === 'assistant' && idx > 0 && !streaming" style="margin-top: 8px">
+              <el-button size="small" type="warning" plain @click="escalateToTicket(idx)">
+                一键转人工工单
+              </el-button>
+            </div>
           </div>
         </div>
       </div>
@@ -207,7 +245,7 @@ async function handleSend() {
 </template>
 
 <style scoped>
-.kb-grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+.kb-grid { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .upload-btn { padding: 6px 12px; background: #2563eb; color: #fff; border-radius: 6px; font-size: 13px; cursor: pointer; }
 .empty-tip { color: #6b7280; font-size: 13px; text-align: center; padding: 24px 0; }
