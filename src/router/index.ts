@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import MainLayout from '@/layout/MainLayout.vue'
 
@@ -31,7 +32,7 @@ const routes: RouteRecordRaw[] = [
         path: 'settings',
         name: 'Settings',
         component: () => import('@/views/SettingsView.vue'),
-        meta: { title: '模型与系统配置', requiresAuth: true },
+        meta: { title: '模型与系统配置', requiresAuth: true, roles: ['admin'] },
       },
     ],
   },
@@ -52,6 +53,13 @@ router.beforeEach((to) => {
 
   if (to.path === '/login' && auth.isAuthenticated) {
     return { path: '/' }
+  }
+
+  // RBAC 页面级角色校验
+  const allowedRoles = to.meta.roles as string[] | undefined
+  if (allowedRoles && (!auth.userInfo || !allowedRoles.includes(auth.userInfo.role))) {
+    ElMessage.error('无权限访问该页面')
+    return { path: '/tickets' }
   }
 
   return true

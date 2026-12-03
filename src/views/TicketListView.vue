@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type { TicketItem, TicketStatus } from '@/types/models'
-import { createTicket, fetchTickets, updateTicketStatus } from '@/api/ticket'
+import { createTicket, deleteTicket, fetchTickets, updateTicketStatus } from '@/api/ticket'
+import { useAuthStore } from '@/stores/auth'
 import TicketStatusTag from '@/components/TicketStatusTag.vue'
 import CreateTicketModal, { type NewTicketPayload } from '@/components/CreateTicketModal.vue'
+
+const authStore = useAuthStore()
+const isAdmin = computed(() => authStore.userInfo?.role === 'admin')
 
 const loading = ref(false)
 const showCreateModal = ref(false)
@@ -62,6 +66,23 @@ async function handleChangeStatus(row: TicketItem, nextStatus: TicketStatus) {
     ElMessage.error(err instanceof Error ? err.message : '更新失败')
   }
 }
+
+async function handleDelete(row: TicketItem) {
+  try {
+    await ElMessageBox.confirm(`确认永久删除工单 ${row.ticketNo} 吗？`, '危险操作', {
+      type: 'warning',
+      confirmButtonText: '确认删除',
+      cancelButtonText: '取消',
+    })
+    await deleteTicket(row.id)
+    ElMessage.success('工单已删除')
+    await loadData()
+  } catch (err: unknown) {
+    if (err !== 'cancel') {
+      ElMessage.error(err instanceof Error ? err.message : '删除失败')
+    }
+  }
+}
 </script>
 
 <template>
@@ -86,7 +107,7 @@ async function handleChangeStatus(row: TicketItem, nextStatus: TicketStatus) {
     </div>
 
     <el-table v-loading="loading" :data="tableData" stripe style="width: 100%">
-      <el-table-column prop="ticketNo" label="工单号" width="135" />
+      <el-table-column prop="ticketNo" label="工单号" width="165" />
       <el-table-column prop="title" label="问题标题" min-width="240" show-overflow-tooltip />
       <el-table-column prop="customerName" label="客户" width="100" />
       <el-table-column label="状态" width="110">
@@ -95,7 +116,7 @@ async function handleChangeStatus(row: TicketItem, nextStatus: TicketStatus) {
         </template>
       </el-table-column>
       <el-table-column prop="updatedAt" label="更新时间" width="165" />
-      <el-table-column label="操作" width="160" fixed="right">
+      <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
           <el-button
             v-if="row.status === 'open'"
@@ -112,6 +133,9 @@ async function handleChangeStatus(row: TicketItem, nextStatus: TicketStatus) {
             @click="handleChangeStatus(row, 'closed')"
           >
             关闭
+          </el-button>
+          <el-button v-if="isAdmin" type="danger" link @click="handleDelete(row)">
+            删除
           </el-button>
         </template>
       </el-table-column>

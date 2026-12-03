@@ -44,7 +44,7 @@ async function handleLogout() {
           <el-icon><Document /></el-icon>
           <template #title>企业知识库</template>
         </el-menu-item>
-        <el-menu-item index="/settings">
+        <el-menu-item v-if="authStore.userInfo?.role === 'admin'" index="/settings">
           <el-icon><Setting /></el-icon>
           <template #title>模型与系统配置</template>
         </el-menu-item>

@@ -23,3 +23,7 @@ export function createTicket(payload: NewTicketPayload) {
 export function updateTicketStatus(id: number, status: TicketStatus) {
   return request.patch<never, TicketItem>(`/tickets/${id}/status`, { status })
 }
+// 4. 删除工单（仅 admin 角色可调用）
+export function deleteTicket(id: number) {
+  return request.delete<never, void>(`/tickets/${id}`)
+}
