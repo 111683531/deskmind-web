@@ -1,10 +1,12 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import type { UserRole } from '@/types/models'
+import { loginApi } from '@/api/auth'
 
 export interface AuthUser {
   id: number
   username: string
+  email?: string
   role: UserRole
 }
 
@@ -27,19 +29,11 @@ export const useAuthStore = defineStore('auth', () => {
   const isAuthenticated = computed(() => Boolean(token.value))
 
   async function login(username: string, password: string) {
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    if (!username || !password) {
-      throw new Error('请输入账号和密码')
-    }
-
-    const mockRole: UserRole = username === 'admin' ? 'admin' : 'agent'
-    const mockToken = `mock-jwt-${Date.now()}`
-    const mockUser: AuthUser = { id: 1, username, role: mockRole }
-
-    token.value = mockToken
-    userInfo.value = mockUser
-    localStorage.setItem(TOKEN_KEY, mockToken)
-    localStorage.setItem(USER_KEY, JSON.stringify(mockUser))
+    const res = await loginApi({ username, password })
+    token.value = res.accessToken
+    userInfo.value = res.user
+    localStorage.setItem(TOKEN_KEY, res.accessToken)
+    localStorage.setItem(USER_KEY, JSON.stringify(res.user))
   }
 
   function logout() {
