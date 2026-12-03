@@ -13,4 +13,4 @@ RUN pnpm run build
 FROM m.daocloud.io/docker.io/library/nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
-EXPOSE 80p
+EXPOSE 80
